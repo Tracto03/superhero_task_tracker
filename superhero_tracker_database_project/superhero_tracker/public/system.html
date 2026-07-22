@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistem Veritabanı - HeroTracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white font-sans min-h-screen">
+
+    <nav class="bg-gray-800 shadow-lg border-b border-gray-700">
+        <div class="max-w-6xl mx-auto px-4 flex justify-between items-center py-4">
+            <div class="text-2xl font-bold tracking-wider"><span class="text-red-500">HERO</span>TRACKER</div>
+            <div class="flex space-x-6 items-center">
+                <a href="index.html" class="text-gray-400 hover:text-white transition">Ana Sayfa</a>
+                <a href="profil.html" class="text-gray-400 hover:text-white transition">Profilim</a>
+                <a href="sistem.html" class="text-white font-bold border-b-2 border-red-500">Sistem</a>
+                <span id="nav-user-name" class="text-gray-300 font-bold uppercase ml-4 border-l pl-4 border-gray-600"></span>
+                <button onclick="logout()" class="text-red-400 hover:text-red-300 font-bold">Çıkış</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <div class="space-y-6">
+            
+            <div class="flex gap-2">
+                <button onclick="loadSystemData('Hepsi')" class="bg-gray-700 hover:bg-gray-600 px-4 py-2 rounded text-sm font-bold transition shadow">Tüm Evrenler</button>
+                <button onclick="loadSystemData('Marvel')" class="bg-red-900 hover:bg-red-800 px-4 py-2 rounded text-sm font-bold transition shadow">Sadece Marvel</button>
+                <button onclick="loadSystemData('DC')" class="bg-blue-900 hover:bg-blue-800 px-4 py-2 rounded text-sm font-bold transition shadow">Sadece DC</button>
+            </div>
+
+            <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-yellow-500 shadow-lg">
+                <h2 class="text-xl font-bold text-yellow-400 mb-4 flex items-center"><span class="text-2xl mr-2">🏆</span> En Güçlü Kahramanlar</h2>
+                <div id="power-leaderboard" class="space-y-3">Yükleniyor...</div>
+            </div>
+
+            <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-green-500 shadow-lg">
+                <h2 class="text-xl font-bold text-green-400 mb-4 flex items-center"><span class="text-2xl mr-2">⭐</span> En Yüksek Memnuniyet</h2>
+                <div id="sat-leaderboard" class="space-y-3">Yükleniyor...</div>
+            </div>
+        </div>
+
+        <div>
+            <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-red-500 shadow-lg">
+                <h2 class="text-xl font-bold text-red-400 mb-4 flex items-center"><span class="text-2xl mr-2">🚨</span> Sistemdeki Kötü Adamlar</h2>
+                <div id="villains-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4">Yükleniyor...</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('userData'));
+        if (!user) window.location.href = 'giris.html';
+        
+        document.getElementById('nav-user-name').textContent = localStorage.getItem('userRole') === 'hero' ? user.hero_ad : user.kritik_ad;
+
+        async function loadSystemData(filter = 'Hepsi') {
+            try {
+                const [heroesRes, villainsRes] = await Promise.all([
+                    fetch('http://localhost:3000/api/heroes'),
+                    fetch('http://localhost:3000/api/villains')
+                ]);
+                
+                let heroes = await heroesRes.json();
+                let villains = await villainsRes.json();
+
+                if(!Array.isArray(heroes) || !Array.isArray(villains)) {
+                    console.error("Veritabanı bağlantı hatası.");
+                    return;
+                }
+
+
+                if (filter !== 'Hepsi') {
+                    heroes = heroes.filter(h => h.hero_koken === filter);
+                    villains = villains.filter(v => v.kotu_adam_koken === filter);
+                }
+
+
+                const powerList = [...heroes].sort((a, b) => b.hero_guc_puani - a.hero_guc_puani).slice(0, 10);
+                const pBoard = document.getElementById('power-leaderboard');
+                pBoard.innerHTML = '';
+                if(powerList.length === 0) pBoard.innerHTML = '<p class="text-gray-500">Bu evrende kahraman yok.</p>';
+                powerList.forEach((h, i) => {
+                    const color = h.hero_koken === 'Marvel' ? 'text-red-400' : 'text-blue-400';
+                    pBoard.innerHTML += `
+                        <div class="flex justify-between items-center bg-gray-700 p-3 rounded">
+                            <span><b class="text-yellow-500 mr-2">#${i+1}</b> ${h.hero_ad} <small class="${color} font-bold ml-1">(${h.hero_koken})</small></span>
+                            <span class="font-bold text-white bg-red-600 px-3 py-1 rounded text-sm">${h.hero_guc_puani} Güç</span>
+                        </div>`;
+                });
+
+                const satList = [...heroes].sort((a, b) => parseFloat(b.hero_memnuniyet_puani) - parseFloat(a.hero_memnuniyet_puani)).slice(0, 10);
+                const sBoard = document.getElementById('sat-leaderboard');
+                sBoard.innerHTML = '';
+                if(satList.length === 0) sBoard.innerHTML = '<p class="text-gray-500">Bu evrende kahraman yok.</p>';
+                satList.forEach((h, i) => {
+                    const color = h.hero_koken === 'Marvel' ? 'text-red-400' : 'text-blue-400';
+                    sBoard.innerHTML += `
+                        <div class="flex justify-between items-center bg-gray-700 p-3 rounded">
+                            <span><b class="text-green-500 mr-2">#${i+1}</b> ${h.hero_ad} <small class="${color} font-bold ml-1">(${h.hero_koken})</small></span>
+                            <span class="font-bold text-white bg-green-600 px-3 py-1 rounded text-sm">${h.hero_memnuniyet_puani} / 5</span>
+                        </div>`;
+                });
+
+                const vList = document.getElementById('villains-list');
+                vList.innerHTML = '';
+                if(villains.length === 0) vList.innerHTML = '<p class="text-gray-500 col-span-2">Bu evrende kayıtlı kötü adam yok.</p>';
+                villains.forEach(v => {
+                    const bdColor = v.kotu_adam_koken === 'Marvel' ? 'border-red-500' : 'border-blue-500';
+                    vList.innerHTML += `
+                        <div class="flex flex-col bg-gray-700 p-4 rounded border-l-4 ${bdColor}">
+                            <span class="font-bold text-lg uppercase text-white">${v.kotu_adam_ad}</span>
+                            <span class="text-sm text-gray-400 mt-1">Evren: <span class="font-bold text-gray-200">${v.kotu_adam_koken}</span></span>
+                            <span class="text-xs font-bold bg-red-900 text-red-100 inline-block px-2 py-1 rounded mt-2 w-max">Tehdit Seviyesi: ${v.kotu_adam_tehdit_seviyesi}</span>
+                        </div>`;
+                });
+            } catch (err) { console.error(err); }
+        }
+
+        function logout() { localStorage.clear(); window.location.href = 'giris.html'; }
+        loadSystemData();
+    </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Giriş & Kayıt - HeroTracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen py-8">
+    <form id="login-form" class="bg-gray-800 p-8 rounded-lg shadow-xl w-full max-w-md border-t-4 border-red-500">
+        <h2 class="text-3xl font-bold mb-6 text-center tracking-wider"><span class="text-red-500">HERO</span>TRACKER</h2>
+        <div class="mb-4"><label class="block text-sm text-gray-400 mb-1">E-Posta</label><input type="email" id="l-email" required class="w-full p-3 bg-gray-700 rounded"></div>
+        <div class="mb-6"><label class="block text-sm text-gray-400 mb-1">Şifre</label><input type="password" id="l-password" required class="w-full p-3 bg-gray-700 rounded"></div>
+        <div class="flex justify-between items-center mb-6 bg-gray-700 p-3 rounded">
+            <label class="flex items-center space-x-2 cursor-pointer w-1/2"><input type="radio" name="l-role" value="hero" checked class="text-red-500 w-4 h-4"><span>Kahraman</span></label>
+            <label class="flex items-center space-x-2 cursor-pointer w-1/2"><input type="radio" name="l-role" value="critic" class="text-red-500 w-4 h-4"><span>Kritik</span></label>
+        </div>
+        <button type="submit" class="w-full bg-red-600 hover:bg-red-500 p-3 rounded font-bold transition-colors">Giriş Yap</button>
+        <p class="text-center text-gray-400 mt-4 text-sm">Hesabın yok mu? <a href="#" onclick="toggleForms()" class="text-red-400 font-bold hover:underline">Kayıt Ol</a></p>
+    </form>
+
+    <form id="register-form" class="bg-gray-800 p-8 rounded-lg shadow-xl w-full max-w-lg border-t-4 border-blue-500 hidden">
+        <h2 class="text-2xl font-bold mb-4 text-center tracking-wider text-blue-400">SİSTEME KAYIT OL</h2>
+        <div class="flex justify-between items-center mb-4 bg-gray-700 p-3 rounded">
+            <label class="flex items-center space-x-2 cursor-pointer w-1/2"><input type="radio" name="r-role" value="hero" checked onchange="toggleRegFields()" class="text-blue-500 w-4 h-4"><span>Kahraman</span></label>
+            <label class="flex items-center space-x-2 cursor-pointer w-1/2"><input type="radio" name="r-role" value="critic" onchange="toggleRegFields()" class="text-blue-500 w-4 h-4"><span>Kritik</span></label>
+        </div>
+        
+        <div class="grid grid-cols-2 gap-4 mb-4">
+            <div><label class="block text-xs text-gray-400 mb-1">Ad / İsim</label><input type="text" id="r-name" required class="w-full p-2 bg-gray-700 rounded"></div>
+            <div><label class="block text-xs text-gray-400 mb-1">E-Posta</label><input type="email" id="r-email" required class="w-full p-2 bg-gray-700 rounded"></div>
+            <div class="col-span-2"><label class="block text-xs text-gray-400 mb-1">Şifre</label><input type="password" id="r-password" required class="w-full p-2 bg-gray-700 rounded"></div>
+            
+            <div class="col-span-2">
+                <label class="block text-xs text-gray-400 mb-1">Hangi Evrendesiniz? (Köken)</label>
+                <select id="r-origin" class="w-full p-2 bg-gray-700 rounded text-white focus:ring-2 focus:ring-blue-500">
+                    <option value="Marvel">Marvel</option>
+                    <option value="DC">DC</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="hero-fields" class="grid grid-cols-1 gap-4 mb-6">
+            <div><label class="block text-xs text-gray-400 mb-1">Süper Güç</label><input type="text" id="r-power" class="w-full p-2 bg-gray-700 rounded"></div>
+            <p class="text-xs text-green-400 font-bold italic">* Güç puanınız 0, memnuniyetiniz 3.00 olarak başlatılacaktır.</p>
+        </div>
+
+        <div id="critic-fields" class="grid grid-cols-2 gap-4 mb-6 hidden">
+            <div><label class="block text-xs text-gray-400 mb-1">Eski Kahraman İsmi</label><input type="text" id="r-oldname" class="w-full p-2 bg-gray-700 rounded"></div>
+            <div><label class="block text-xs text-gray-400 mb-1">Uzmanlık Alanı</label><input type="text" id="r-expertise" class="w-full p-2 bg-gray-700 rounded"></div>
+        </div>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded font-bold transition-colors">Kayıt İşlemini Tamamla</button>
+        <p class="text-center text-gray-400 mt-4 text-sm">Zaten üye misin? <a href="#" onclick="toggleForms()" class="text-blue-400 font-bold hover:underline">Giriş Yap</a></p>
+    </form>
+
+    <script>
+        function toggleForms() { document.getElementById('login-form').classList.toggle('hidden'); document.getElementById('register-form').classList.toggle('hidden'); }
+        function toggleRegFields() {
+            const isHero = document.querySelector('input[name="r-role"]:checked').value === 'hero';
+            document.getElementById('hero-fields').classList.toggle('hidden', !isHero);
+            document.getElementById('critic-fields').classList.toggle('hidden', isHero);
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = { email: document.getElementById('l-email').value.trim(), password: document.getElementById('l-password').value.trim(), role: document.querySelector('input[name="l-role"]:checked').value };
+            try {
+                const res = await fetch('http://localhost:3000/api/login', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+                if (res.ok) {
+                    const result = await res.json(); localStorage.setItem('userData', JSON.stringify(result.user)); localStorage.setItem('userRole', data.role); window.location.href = 'index.html'; 
+                } else alert("Giriş başarısız! Hatalı bilgi.");
+            } catch (err) { alert("Sunucuya ulaşılamadı."); }
+        });
+
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const role = document.querySelector('input[name="r-role"]:checked').value;
+            const data = {
+                role: role, name: document.getElementById('r-name').value.trim(), email: document.getElementById('r-email').value.trim(),
+                password: document.getElementById('r-password').value.trim(), power: document.getElementById('r-power').value.trim(),
+                origin: document.getElementById('r-origin').value, oldName: document.getElementById('r-oldname').value.trim(),
+                expertise: document.getElementById('r-expertise').value.trim()
+            };
+            try {
+                const res = await fetch('http://localhost:3000/api/register', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data) });
+                if (res.ok) { alert("Kayıt başarılı! Şimdi giriş yapabilirsiniz."); toggleForms(); } 
+                else alert("Kayıt Hatası: Bu e-posta veya kayıt bilgileri zaten kullanılıyor olabilir.");
+            } catch (err) { alert("Sunucuya ulaşılamadı."); }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Ana Sayfa - HeroTracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white font-sans relative min-h-screen">
+    <nav class="bg-gray-800 shadow-lg border-b border-gray-700">
+        <div class="max-w-6xl mx-auto px-4 flex justify-between items-center py-4">
+            <div class="text-2xl font-bold tracking-wider"><span class="text-red-500">HERO</span>TRACKER</div>
+            <div class="flex space-x-6 items-center">
+                <a href="index.html" class="text-white font-bold border-b-2 border-red-500">Ana Sayfa</a>
+                <a href="profil.html" class="text-gray-400 hover:text-white transition">Profilim</a>
+                <a href="sistem.html" class="text-gray-400 hover:text-white transition">Sistem</a>
+                <span id="nav-user-name" class="text-gray-300 font-bold uppercase ml-4 border-l pl-4 border-gray-600"></span>
+                <button onclick="logout()" class="text-red-400 hover:text-red-300 font-bold">Çıkış</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto px-4 py-8">
+        <div id="hero-view" style="display: none;">
+            <h1 class="text-3xl font-bold border-l-4 border-blue-500 pl-4 mb-6">Açık Operasyonlar</h1>
+            <div class="flex gap-4 mb-6 bg-gray-800 p-4 rounded-lg">
+                <select id="filter-threat" class="bg-gray-700 p-2 rounded text-white" onchange="renderHeroMissions()">
+                    <option value="all">Tüm Tehdit Seviyeleri</option>
+                    <option value="1">1. Seviye</option><option value="2">2. Seviye</option><option value="3">3. Seviye</option><option value="4">4. Seviye</option><option value="5">5. Seviye</option>
+                </select>
+                <input type="text" id="filter-location" placeholder="Konum veya Hedef Ara..." class="bg-gray-700 p-2 rounded w-full" oninput="renderHeroMissions()">
+            </div>
+            <div id="hero-missions-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+
+        <div id="critic-view" style="display: none;">
+            <h1 class="text-3xl font-bold border-l-4 border-green-500 pl-4 mb-6">Onay Bekleyen Olaylar</h1>
+            <div id="critic-missions-list" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+        </div>
+    </div>
+
+    <div id="mission-modal" class="fixed inset-0 bg-black bg-opacity-80 hidden flex-col items-center justify-center z-50 p-4">
+        <div class="bg-gray-800 p-8 rounded-lg max-w-xl w-full border-t-4 border-blue-500 relative shadow-2xl">
+            <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-white text-3xl leading-none">&times;</button>
+            <h2 id="modal-title" class="text-2xl font-bold mb-2 text-white">Yükleniyor...</h2>
+            <div class="text-gray-400 text-sm mb-4 border-b border-gray-700 pb-4">
+                📍 <span id="modal-location" class="font-bold text-white"></span> | 
+                ⚠️ Tehdit: <span id="modal-threat" class="font-bold text-red-400"></span> | 
+                🦹 <span id="modal-villain" class="font-bold text-purple-400"></span>
+            </div>
+            <div class="bg-gray-900 p-5 rounded-lg text-gray-300 mb-6 italic shadow-inner" id="modal-desc"></div>
+            <input type="hidden" id="modal-mission-id">
+
+            <button id="hero-execute-btn" onclick="executeMission()" class="w-full bg-blue-600 hover:bg-blue-500 py-3 rounded font-bold text-lg shadow-lg hidden">
+                Görevi Al (Onaya Gönder)
+            </button>
+
+            <div id="critic-action-box" class="hidden flex-col gap-4">
+                <div class="flex gap-4 bg-gray-700 p-4 rounded items-center">
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="radio" name="c-status" value="başarılı" checked class="w-4 h-4 text-green-500">
+                        <span class="text-green-400 font-bold">Başarılı</span>
+                    </label>
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="radio" name="c-status" value="başarısız" class="w-4 h-4 text-red-500">
+                        <span class="text-red-400 font-bold">Başarısız</span>
+                    </label>
+                </div>
+                <input type="number" id="c-score" min="1" max="5" class="w-full bg-gray-700 p-3 rounded text-center text-xl font-bold" placeholder="Memnuniyet Puanı (1-5 Arası)">
+                <button onclick="rateMission()" class="w-full bg-green-600 hover:bg-green-500 py-3 rounded font-bold text-lg shadow-lg">Kararı ve Puanı Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let user = JSON.parse(localStorage.getItem('userData'));
+        const role = localStorage.getItem('userRole');
+        if (!user) window.location.href = 'giris.html';
+        document.getElementById('nav-user-name').textContent = role === 'hero' ? user.hero_ad : user.kritik_ad;
+        let allMissions = [];
+
+        async function fetchMissions() {
+            try {
+                const res = await fetch('http://localhost:3000/api/missions');
+                allMissions = await res.json();
+                if(!Array.isArray(allMissions)) return;
+
+                if (role === 'hero') { document.getElementById('hero-view').style.display = 'block'; renderHeroMissions(); } 
+                else { document.getElementById('critic-view').style.display = 'block'; renderCriticMissions(); }
+            } catch (err) { console.error("Fetch Hatası: ", err); }
+        }
+
+        function renderHeroMissions() {
+            const threatFilter = document.getElementById('filter-threat').value;
+            const locationFilter = document.getElementById('filter-location').value.toLowerCase();
+            const container = document.getElementById('hero-missions-list');
+            container.innerHTML = '';
+
+            const available = allMissions.filter(m => {
+                const isAvailable = m.gorev_basari_durumu === 'devam ediyor';
+                const isCorrectUniverse = m.gorev_evren === user.hero_koken;
+                const matchThreat = threatFilter === 'all' || (m.gorev_tehdit_seviyesi && m.gorev_tehdit_seviyesi.toString() === threatFilter);
+                const matchLocation = (m.gorev_konum && m.gorev_konum.toLowerCase().includes(locationFilter)) || ((m.kotu_adam_ad || '').toLowerCase().includes(locationFilter));
+                return isAvailable && isCorrectUniverse && matchThreat && matchLocation;
+            });
+
+            if (available.length === 0) return container.innerHTML = '<p class="text-gray-400 col-span-full">Uygun görev bulunmuyor.</p>';
+
+            available.forEach(m => {
+                container.innerHTML += `
+                    <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-blue-500 shadow-lg cursor-pointer hover:bg-gray-700 transition" onclick="openModal(${m.gorev_id})">
+                        <h3 class="text-xl font-bold mb-2">${m.gorev_konum} Operasyonu</h3>
+                        <p class="text-gray-400 mb-1">Tehdit: <span class="text-red-400 font-bold">${m.gorev_tehdit_seviyesi}</span></p>
+                        <p class="text-gray-400 text-sm italic">Görevi almak için tıkla...</p>
+                    </div>`;
+            });
+        }
+
+        function renderCriticMissions() {
+            const container = document.getElementById('critic-missions-list');
+            container.innerHTML = '';
+
+            const toRate = allMissions.filter(m => m.gorev_basari_durumu === 'onay bekliyor' && m.gorev_evren === user.kritik_koken);
+            
+            if (toRate.length === 0) return container.innerHTML = '<p class="text-gray-400">Onay bekleyen görev yok.</p>';
+
+            toRate.forEach(m => {
+                container.innerHTML += `
+                    <div class="bg-gray-800 p-6 rounded-lg border-t-4 border-green-500 shadow-lg cursor-pointer hover:bg-gray-700 transition" onclick="openModal(${m.gorev_id})">
+                        <h3 class="text-xl font-bold mb-2">${m.gorev_konum} Olayı</h3>
+                        <p class="text-gray-400 mb-1">Görevi Yapan: <span class="text-blue-400 font-bold">${m.hero_ad}</span></p>
+                        <p class="text-gray-400 text-sm italic mt-4 border-t border-gray-700 pt-2 text-green-300">Değerlendirmek için tıkla...</p>
+                    </div>`;
+            });
+        }
+
+        function openModal(id) {
+            const m = allMissions.find(x => x.gorev_id === id);
+            if(!m) return;
+            document.getElementById('modal-mission-id').value = m.gorev_id;
+            document.getElementById('modal-title').textContent = m.gorev_konum;
+            document.getElementById('modal-location').textContent = m.gorev_konum;
+            document.getElementById('modal-threat').textContent = m.gorev_tehdit_seviyesi;
+            document.getElementById('modal-villain').textContent = m.kotu_adam_ad || 'Bilinmiyor';
+            
+            let desc = m.gorev_aciklama || 'Bilgi yok.';
+            if(role === 'critic') desc = `<b class="text-blue-400">Kahraman Raporu (${m.hero_ad}):</b> ` + desc;
+            document.getElementById('modal-desc').innerHTML = desc;
+
+            const heroBtn = document.getElementById('hero-execute-btn');
+            const criticBox = document.getElementById('critic-action-box');
+
+            if (role === 'hero') {
+                heroBtn.classList.remove('hidden');
+                criticBox.classList.add('hidden');
+                criticBox.classList.remove('flex');
+                
+                let minPower = 0;
+                if(m.gorev_tehdit_seviyesi === 2) minPower = 30; if(m.gorev_tehdit_seviyesi === 3) minPower = 50; if(m.gorev_tehdit_seviyesi === 4) minPower = 60; if(m.gorev_tehdit_seviyesi === 5) minPower = 75;
+
+                if(user.hero_guc_puani < minPower) {
+                    heroBtn.disabled = true;
+                    heroBtn.className = "w-full bg-red-900 py-3 rounded font-bold text-lg text-red-200 cursor-not-allowed";
+                    heroBtn.textContent = `KİLİTLİ: En az ${minPower} Güç Puanı Gerekiyor!`;
+                } else {
+                    heroBtn.disabled = false;
+                    heroBtn.className = "w-full bg-blue-600 hover:bg-blue-500 py-3 rounded font-bold text-lg shadow-lg";
+                    heroBtn.textContent = 'Görevi Al (Onaya Gönder)';
+                }
+            } else {
+                heroBtn.classList.add('hidden');
+                criticBox.classList.remove('hidden');
+                criticBox.classList.add('flex');
+            }
+
+            document.getElementById('mission-modal').classList.remove('hidden'); document.getElementById('mission-modal').classList.add('flex');
+        }
+
+        function closeModal() { document.getElementById('mission-modal').classList.add('hidden'); document.getElementById('mission-modal').classList.remove('flex'); }
+
+        async function executeMission() {
+            const missionId = document.getElementById('modal-mission-id').value;
+            closeModal();
+            await fetch(`http://localhost:3000/api/missions/${missionId}/take`, { 
+                method: 'POST', headers: {'Content-Type': 'application/json'}, 
+                body: JSON.stringify({ hero_id: user.hero_id }) 
+            });
+            alert("Görev alındı! Sonuç raporu karar için kritiklere iletildi.");
+            fetchMissions();
+        }
+
+        async function rateMission() {
+            const id = document.getElementById('modal-mission-id').value;
+            const durum = document.querySelector('input[name="c-status"]:checked').value;
+            const puanStr = document.getElementById('c-score').value;
+            
+            if (durum === 'başarılı' && (!puanStr || puanStr < 1 || puanStr > 5)) {
+                return alert("Lütfen başarılı görev için 1 ile 5 arası bir puan girin.");
+            }
+
+            const puan = durum === 'başarılı' ? parseInt(puanStr) : null;
+            closeModal();
+
+            await fetch(`http://localhost:3000/api/missions/${id}/rate`, { 
+                method: 'POST', headers: {'Content-Type': 'application/json'}, 
+                body: JSON.stringify({ kritik_id: user.kritik_id, durum: durum, puan: puan }) 
+            });
+            alert("Karar kaydedildi ve kahramanın profiline işlendi."); 
+            fetchMissions();
+        }
+
+        function logout() { localStorage.clear(); window.location.href = 'giris.html'; }
+        fetchMissions();
+    </script>
+</body>
+</html>
